@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Contact Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light p-4">
+<div class="container">
+    <h1 class="mb-4">Contact Manager</h1>
+
+    <!-- Create List -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <h5>Create New List</h5>
+            <div class="input-group">
+                <input type="text" id="listName" class="form-control" placeholder="List name">
+                <button class="btn btn-primary" onclick="createList()">Create</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <h5>Search Contacts</h5>
+            <div class="input-group">
+                <input type="text" id="searchName" class="form-control" placeholder="Search by name">
+                <button class="btn btn-secondary" onclick="searchContacts()">Search</button>
+            </div>
+            <div id="searchResults" class="mt-2"></div>
+        </div>
+    </div>
+
+    <!-- Lists -->
+    <div id="lists"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    async function loadLists() {
+        const res = await fetch('/api/lists');
+        const lists = await res.json();
+        const div = document.getElementById('lists');
+        div.innerHTML = '';
+        lists.forEach(list => {
+            div.innerHTML += `
+                <div class="card mb-3">
+                    <div class="card-header d-flex justify-content-between">
+                        <strong>${list.name}</strong>
+                        <button class="btn btn-danger btn-sm" onclick="deleteList(${list.id})">Delete List</button>
+                    </div>
+                    <div class="card-body">
+                        <div id="contacts-${list.id}"></div>
+                        <div class="input-group mt-2">
+                            <input type="text" id="cname-${list.id}" class="form-control" placeholder="Name">
+                            <input type="text" id="cphone-${list.id}" class="form-control" placeholder="Phone">
+                            <input type="text" id="cemail-${list.id}" class="form-control" placeholder="Email">
+                            <button class="btn btn-success" onclick="addContact(${list.id})">Add</button>
+                        </div>
+                    </div>
+                </div>`;
+            loadContacts(list.id);
+        });
+    }
+
+    async function loadContacts(listId) {
+        const res = await fetch(`/api/lists/${listId}/contacts`);
+        const contacts = await res.json();
+        const div = document.getElementById(`contacts-${listId}`);
+        div.innerHTML = contacts.map(c => `
+            <div class="d-flex justify-content-between align-items-center border-bottom py-1">
+                <span>${c.name} | ${c.phone} | ${c.email}</span>
+                <button class="btn btn-danger btn-sm" onclick="deleteContact(${c.id}, ${listId})">Delete</button>
+            </div>`).join('');
+    }
+
+    async function createList() {
+        const name = document.getElementById('listName').value;
+        await fetch('/api/lists', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({name})
+        });
+        document.getElementById('listName').value = '';
+        loadLists();
+    }
+
+    async function deleteList(id) {
+        await fetch(`/api/lists/${id}`, {method: 'DELETE'});
+        loadLists();
+    }
+
+    async function addContact(listId) {
+        const name = document.getElementById(`cname-${listId}`).value;
+        const phone = document.getElementById(`cphone-${listId}`).value;
+        const email = document.getElementById(`cemail-${listId}`).value;
+        await fetch(`/api/lists/${listId}/contacts`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({name, phone, email})
+        });
+        loadContacts(listId);
+    }
+
+    async function deleteContact(id, listId) {
+        await fetch(`/api/contacts/${id}`, {method: 'DELETE'});
+        loadContacts(listId);
+    }
+
+    async function searchContacts() {
+        const name = document.getElementById('searchName').value;
+        const res = await fetch(`/api/contacts/search?name=${name}`);
+        const contacts = await res.json();
+        document.getElementById('searchResults').innerHTML = contacts.map(c =>
+            `<div>${c.name} | ${c.phone} | ${c.email}</div>`).join('');
+    }
+
+    loadLists();
+</script>
+</body>
+</html>
